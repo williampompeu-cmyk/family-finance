@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/contexts/AuthContext"
@@ -10,15 +9,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 export default function OnboardingPage() {
-  const navigate = useNavigate()
   const { refreshProfile, signOut } = useAuth()
   const [loading, setLoading] = useState(false)
+  const [errorMsg, setErrorMsg] = useState("")
 
   const [familyName, setFamilyName] = useState("")
   const [inviteCode, setInviteCode] = useState("")
 
   async function createFamily(e: React.FormEvent) {
     e.preventDefault()
+    setErrorMsg("")
     setLoading(true)
     try {
       const { data: { session } } = await supabase.auth.getSession()
@@ -34,10 +34,19 @@ export default function OnboardingPage() {
         }
       )
       const data = await res.json()
-      if (!res.ok) { toast.error(data.error ?? "Erro ao criar família"); return }
+      if (!res.ok) {
+        setErrorMsg(data.error ?? "Erro ao criar família")
+        toast.error(data.error ?? "Erro ao criar família")
+        return
+      }
       toast.success(`Família "${familyName}" criada!`)
       await refreshProfile()
-      navigate("/")
+      // Força reload para garantir que AppRoutes leia o perfil atualizado
+      window.location.replace("/")
+    } catch (err) {
+      const msg = (err as Error).message
+      setErrorMsg(msg)
+      toast.error(msg)
     } finally {
       setLoading(false)
     }
@@ -45,6 +54,7 @@ export default function OnboardingPage() {
 
   async function joinFamily(e: React.FormEvent) {
     e.preventDefault()
+    setErrorMsg("")
     setLoading(true)
     try {
       const { data: { session } } = await supabase.auth.getSession()
@@ -60,10 +70,18 @@ export default function OnboardingPage() {
         }
       )
       const data = await res.json()
-      if (!res.ok) { toast.error(data.error ?? "Código de convite inválido"); return }
+      if (!res.ok) {
+        setErrorMsg(data.error ?? "Código de convite inválido")
+        toast.error(data.error ?? "Código de convite inválido")
+        return
+      }
       toast.success(`Você entrou na família "${data.family_name}"!`)
       await refreshProfile()
-      navigate("/")
+      window.location.replace("/")
+    } catch (err) {
+      const msg = (err as Error).message
+      setErrorMsg(msg)
+      toast.error(msg)
     } finally {
       setLoading(false)
     }
@@ -80,7 +98,13 @@ export default function OnboardingPage() {
           <p className="text-muted-foreground mt-1">Crie uma família ou entre com um convite</p>
         </div>
 
-        <Tabs defaultValue="create">
+        {errorMsg && (
+          <div className="bg-destructive/10 text-destructive text-sm rounded-md px-4 py-3">
+            {errorMsg}
+          </div>
+        )}
+
+        <Tabs defaultValue="create" onValueChange={() => setErrorMsg("")}>
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="create">Criar família</TabsTrigger>
             <TabsTrigger value="join">Entrar com convite</TabsTrigger>
